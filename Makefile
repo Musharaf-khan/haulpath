@@ -22,3 +22,9 @@ kind-deploy:
 	helm upgrade --install haulpath-worker charts/service -f deploy/kind/worker.values.yaml --wait
 kind-down:
 	kind delete cluster --name haulpath
+
+.PHONY: chaos rollback
+chaos:
+	./scripts/chaos.sh
+rollback:
+	./scripts/rollback.sh $(or $(TARGET),local)
