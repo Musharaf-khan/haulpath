@@ -1,0 +1,10 @@
+# make chaos (2026-12-20, local compose): 200 loads posted, worker SIGKILLed mid-run
+matched before crash: 72 / 200
+restarting worker (in-flight messages come back after the 30s lock expires)
+matched after recovery: 200 / 200, duplicate rows: 0
+PASS: every load matched exactly once despite the crash
+
+# make rollback (2026-12-20, kind): release 2 shipped a broken image (ErrImageNeverPull)
+# readiness probes kept the 4 old pods serving; helm rollback restored revision 1
+Rollback was a success! deployment "haulpath-api" successfully rolled out
+GET /healthz -> "ok"

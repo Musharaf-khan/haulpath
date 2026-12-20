@@ -1,0 +1,60 @@
+terraform {
+  required_version = ">= 1.6"
+  required_providers {
+    azurerm = { source = "hashicorp/azurerm", version = "~> 4.0" }
+  }
+}
+
+provider "azurerm" {
+  features {}
+  use_oidc = true
+}
+
+variable "image_tag" {
+  type    = string
+  default = "latest"
+}
+variable "image_repo" {
+  type        = string
+  description = "e.g. ghcr.io/<owner>"
+}
+
+module "platform" {
+  source = "../../../platform/terraform/modules/platform"
+  name   = "haulpath-dev"
+  tags   = { project = "haulpath", env = "dev" }
+}
+
+locals {
+  sb_env = {
+    ServiceBus__FullyQualifiedNamespace = module.platform.servicebus_fqdn
+  }
+  appi = { APPLICATIONINSIGHTS_CONNECTION_STRING = module.platform.app_insights_secret_id }
+}
+
+module "api" {
+  source           = "../../../platform/terraform/modules/service"
+  name             = "haulpath-api"
+  platform         = module.platform
+  image            = "${var.image_repo}/haulpath-api:${var.image_tag}"
+  ingress_port     = 8080
+  env              = local.sb_env
+  key_vault_env    = local.appi
+  servicebus_roles = ["Azure Service Bus Data Sender"]
+}
+
+module "worker" {
+  source             = "../../../platform/terraform/modules/service"
+  name               = "haulpath-worker"
+  platform           = module.platform
+  image              = "${var.image_repo}/haulpath-worker:${var.image_tag}"
+  min_replicas       = 1
+  servicebus_roles   = ["Azure Service Bus Data Receiver"]
+  extra_identity_ids = [module.platform.sql_admin_identity_id]
+  env = merge(local.sb_env, {
+    Sql__ConnectionString = "Server=${module.platform.sql_server_fqdn};Database=haulpath;Authentication=Active Directory Managed Identity;User Id=${module.platform.sql_admin_client_id};Encrypt=True"
+  })
+  key_vault_env = local.appi
+}
+
+output "api_url" { value = module.api.url }

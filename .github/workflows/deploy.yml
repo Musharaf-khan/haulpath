@@ -1,0 +1,63 @@
+# After CI pushes images on main: terraform apply with the new image tag.
+# Container Apps (revision mode Multiple) creates a new revision; the old one is kept for rollback.
+name: deploy
+on:
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false   # never cancel an apply halfway
+
+env:
+  TF_DIR: infra/envs/dev
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+  ARM_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+jobs:
+  apply:
+    # Only deploy code that was pushed to this repo's main. A fork PR from a branch named "main"
+    # also triggers workflow_run, so check the event and the head repository explicitly.
+    if: >-
+      vars.AZURE_CLIENT_ID != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    environment: dev   # add required reviewers on this environment in repo settings
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: hashicorp/setup-terraform@v3
+      - name: Init with remote state
+        working-directory: ${{ env.TF_DIR }}
+        run: >
+          terraform init -input=false
+          -backend-config="resource_group_name=${{ vars.TF_STATE_RG }}"
+          -backend-config="storage_account_name=${{ vars.TF_STATE_ACCOUNT }}"
+          -backend-config="container_name=tfstate"
+      - name: Apply
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          terraform apply -input=false -auto-approve -lock-timeout=5m \
+            -var "image_repo=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" -var "image_tag=$SHA"
+      - name: Smoke test
+        working-directory: ${{ env.TF_DIR }}
+        run: |
+          url=$(terraform output -raw api_url)
+          for _ in $(seq 1 30); do curl -fsS "$url/healthz" && exit 0; sleep 10; done
+          echo "API never became healthy"; exit 1

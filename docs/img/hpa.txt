@@ -1,0 +1,9 @@
+# HPA scale-out on local kind (2026-12-20). 8 parallel POST /loads loops from an in-cluster busybox pod.
+# target CPU 50%, min 1, max 5
+20s   cpu: <unknown>/50%  replicas=1
+40s   cpu: 196%/50%       replicas=1
+60s   cpu: 97%/50%        replicas=4
+80s   cpu: 121%/50%       replicas=5
+100s  cpu: 109%/50%       replicas=5
+120s  cpu: 46%/50%        replicas=5
+180s  cpu: 20%/50%        replicas=5

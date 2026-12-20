@@ -1,0 +1,7 @@
+image: { repository: haulpath-api, tag: latest, pullPolicy: Never }
+env:
+  ServiceBus__ConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { cpu: 300m, memory: 256Mi }
+hpa: { enabled: true, min: 1, max: 5, cpu: 50 }

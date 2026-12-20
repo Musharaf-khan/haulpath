@@ -1,0 +1,18 @@
+image:
+  repository: haulpath-api
+  tag: dev
+  pullPolicy: IfNotPresent
+replicas: 1
+# Set to null for background workers (no Service, no HTTP probes).
+port: 8080
+probes:
+  path: /healthz
+env: {}
+resources:
+  requests: { cpu: 100m, memory: 128Mi }
+  limits: { cpu: 500m, memory: 256Mi }
+hpa:
+  enabled: true
+  min: 1
+  max: 5
+  cpu: 50   # target average CPU utilisation %

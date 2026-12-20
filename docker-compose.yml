@@ -1,0 +1,52 @@
+name: haulpath
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment: { ACCEPT_EULA: "Y", MSSQL_SA_PASSWORD: "Haulpath_Dev#1234" }
+    ports: ["1433:1433"]
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'Haulpath_Dev#1234' -Q 'select 1' || exit 1"]
+      interval: 5s
+      retries: 30
+  servicebus:
+    image: mcr.microsoft.com/azure-messaging/servicebus-emulator:latest
+    platform: linux/amd64
+    depends_on: { sql: { condition: service_healthy } }
+    environment: { ACCEPT_EULA: "Y", SQL_SERVER: sql, MSSQL_SA_PASSWORD: "Haulpath_Dev#1234" }
+    volumes: ["./deploy/servicebus-config.json:/ServiceBus_Emulator/ConfigFiles/Config.json:ro"]
+    ports: ["5672:5672"]
+  api:
+    build: { context: ., dockerfile: src/Haulpath.Api/Dockerfile }
+    depends_on: [servicebus]
+    environment:
+      ServiceBus__ConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+    ports: ["8080:8080"]
+  worker:
+    build: { context: ., dockerfile: src/Haulpath.Worker/Dockerfile }
+    depends_on: [servicebus, sql]
+    restart: unless-stopped
+    environment:
+      ServiceBus__ConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+      Sql__ConnectionString: "Server=sql;Database=haulpath;User Id=sa;Password=Haulpath_Dev#1234;TrustServerCertificate=True"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    command: ["--config=/etc/otel.yaml"]
+    volumes: ["./deploy/otel-collector.yaml:/etc/otel.yaml:ro"]
+  jaeger:
+    image: jaegertracing/all-in-one:latest
+    ports: ["16686:16686"]
+  prometheus:
+    image: prom/prometheus:latest
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  grafana:
+    image: grafana/grafana:latest
+    environment: { GF_AUTH_ANONYMOUS_ENABLED: "true", GF_AUTH_ANONYMOUS_ORG_ROLE: Admin }
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["3000:3000"]
