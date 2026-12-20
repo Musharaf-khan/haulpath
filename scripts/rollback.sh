@@ -14,11 +14,15 @@ case "$TARGET" in
     ;;
   azure)
     RG=${RG:-rg-haulpath-dev}
-    mapfile -t revs < <(az containerapp revision list -n "$APP" -g "$RG" \
+    # bash 3.2 (macOS) compatible: no mapfile, no negative indexes
+    revs=$(az containerapp revision list -n "$APP" -g "$RG" \
       --query "sort_by([?properties.active], &properties.createdTime)[].name" -o tsv)
-    [ "${#revs[@]}" -ge 2 ] || { echo "need at least 2 active revisions"; exit 1; }
-    prev=${revs[-2]}
-    echo "routing 100% traffic to $prev (current: ${revs[-1]})"
+    count=$(printf '%s\n' "$revs" | grep -c .)
+    [ "$count" -ge 2 ] || { echo "need at least 2 active revisions"; exit 1; }
+    prev=$(printf '%s\n' "$revs" | tail -n 2 | head -n 1)
+    cur=$(printf '%s\n' "$revs" | tail -n 1)
+    echo "routing 100% traffic to $prev (current: $cur)"
+    echo "note: the next terraform apply routes traffic back to the latest revision; fix forward or revert the commit"
     az containerapp ingress traffic set -n "$APP" -g "$RG" --revision-weight "$prev=100" -o none
     ;;
   *) echo "usage: $0 [local|azure]"; exit 2 ;;

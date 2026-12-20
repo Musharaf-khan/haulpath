@@ -29,8 +29,9 @@ variable "extra_identity_ids" {
   default = []
 }
 variable "servicebus_roles" {
-  type    = list(string)
-  default = ["Azure Service Bus Data Sender", "Azure Service Bus Data Receiver"]
+  type        = list(string)
+  default     = []
+  description = "Grant only what the service needs, e.g. [\"Azure Service Bus Data Sender\"]"
 }
 variable "min_replicas" {
   type    = number

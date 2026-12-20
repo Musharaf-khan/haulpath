@@ -1,5 +1,16 @@
 data "azurerm_client_config" "me" {}
 
+# Service Bus, Key Vault and SQL names are global across Azure; a suffix avoids collisions on forks.
+resource "random_string" "suffix" {
+  length  = 5
+  special = false
+  upper   = false
+}
+
+locals {
+  global = "${var.name}-${random_string.suffix.result}"
+}
+
 resource "azurerm_resource_group" "this" {
   name     = "rg-${var.name}"
   location = var.location
@@ -31,7 +42,7 @@ resource "azurerm_container_app_environment" "this" {
 }
 
 resource "azurerm_servicebus_namespace" "this" {
-  name                = "sb-${var.name}"
+  name                = "sb-${local.global}"
   location            = var.location
   resource_group_name = azurerm_resource_group.this.name
   sku                 = "Basic" # queues + DLQ, cheapest tier
@@ -47,10 +58,11 @@ resource "azurerm_servicebus_queue" "this" {
   name               = each.value
   namespace_id       = azurerm_servicebus_namespace.this.id
   max_delivery_count = var.max_delivery_count
+  lock_duration      = "PT30S" # same as the local emulator; worker backoff stays under it
 }
 
 resource "azurerm_key_vault" "this" {
-  name                       = substr(replace("kv-${var.name}", "_", "-"), 0, 24)
+  name                       = substr(replace("kv-${local.global}", "_", "-"), 0, 24)
   location                   = var.location
   resource_group_name        = azurerm_resource_group.this.name
   tenant_id                  = data.azurerm_client_config.me.tenant_id
@@ -67,13 +79,20 @@ resource "azurerm_role_assignment" "deployer_kv" {
   principal_id         = data.azurerm_client_config.me.object_id
 }
 
+# Azure RBAC takes up to a couple of minutes to propagate; without this the
+# first apply usually fails with 403 when writing the secret.
+resource "time_sleep" "kv_rbac" {
+  create_duration = "90s"
+  depends_on      = [azurerm_role_assignment.deployer_kv]
+}
+
 resource "azurerm_key_vault_secret" "appi" {
   name            = "appinsights-connection-string"
   value           = azurerm_application_insights.this.connection_string
   key_vault_id    = azurerm_key_vault.this.id
   content_type    = "text/plain"
   expiration_date = "2027-12-31T00:00:00Z"
-  depends_on      = [azurerm_role_assignment.deployer_kv]
+  depends_on      = [time_sleep.kv_rbac]
 }
 
 resource "azurerm_user_assigned_identity" "sql_admin" {
@@ -83,7 +102,7 @@ resource "azurerm_user_assigned_identity" "sql_admin" {
 }
 
 resource "azurerm_mssql_server" "this" {
-  name                          = "sql-${var.name}"
+  name                          = "sql-${local.global}"
   location                      = var.location
   resource_group_name           = azurerm_resource_group.this.name
   version                       = "12.0"

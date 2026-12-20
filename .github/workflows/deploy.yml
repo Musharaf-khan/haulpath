@@ -25,11 +25,17 @@ env:
 
 jobs:
   apply:
+    # Only deploy code that was pushed to this repo's main. A fork PR from a branch named "main"
+    # also triggers workflow_run, so check the event and the head repository explicitly.
     if: >-
       vars.AZURE_CLIENT_ID != '' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_branch == 'main' &&
+         github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    environment: dev
+    environment: dev   # add required reviewers on this environment in repo settings
     steps:
       - uses: actions/checkout@v4
         with:

@@ -17,6 +17,13 @@ resource "azurerm_role_assignment" "kv" {
   principal_id         = azurerm_user_assigned_identity.this.principal_id
 }
 
+# Wait for the identity's role assignments to propagate before the app tries to
+# read its Key Vault secret references (otherwise provisioning fails on first apply).
+resource "time_sleep" "rbac" {
+  create_duration = "90s"
+  depends_on      = [azurerm_role_assignment.servicebus, azurerm_role_assignment.kv]
+}
+
 resource "azurerm_container_app" "this" {
   name                         = var.name
   container_app_environment_id = var.platform.container_app_environment_id
@@ -94,5 +101,5 @@ resource "azurerm_container_app" "this" {
     }
   }
 
-  depends_on = [azurerm_role_assignment.servicebus, azurerm_role_assignment.kv]
+  depends_on = [time_sleep.rbac]
 }
