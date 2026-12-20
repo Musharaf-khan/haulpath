@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Haulpath.Api/Haulpath.Api.csproj" />
+    <Project Path="src/Haulpath.Contracts/Haulpath.Contracts.csproj" />
+    <Project Path="src/Haulpath.Worker/Haulpath.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Haulpath.Tests/Haulpath.Tests.csproj" />
+  </Folder>
+</Solution>
