@@ -3,7 +3,7 @@ using Haulpath.Contracts;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using OpenTelemetry.Metrics;
-using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Azure.Monitor.OpenTelemetry.Exporter;
 using Azure.Messaging.ServiceBus;
 using Haulpath.Worker;
 using Haulpath.Worker.Data;
@@ -19,14 +19,21 @@ b.Services.AddSingleton(_ => !string.IsNullOrEmpty(sbCs)
 b.Services.AddSingleton<ILoadMatcher, LoadMatcher>();
 b.Services.AddSingleton<ConsumeLogic>();
 b.Services.AddHostedService<LoadConsumer>();
+var appi = b.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"];
 b.Services.AddOpenTelemetry()
     .ConfigureResource(r => r.AddService("haulpath-worker"))
-    .WithTracing(t => t.AddSource(Telemetry.Name))
-    .WithMetrics(m => m.AddMeter(Telemetry.Name));
+    .WithTracing(t =>
+    {
+        t.AddSource(Telemetry.Name);
+        if (!string.IsNullOrEmpty(appi)) t.AddAzureMonitorTraceExporter(o => o.ConnectionString = appi);
+    })
+    .WithMetrics(m =>
+    {
+        m.AddMeter(Telemetry.Name);
+        if (!string.IsNullOrEmpty(appi)) m.AddAzureMonitorMetricExporter(o => o.ConnectionString = appi);
+    });
 if (!string.IsNullOrEmpty(b.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
     b.Services.AddOpenTelemetry().UseOtlpExporter();
-if (!string.IsNullOrEmpty(b.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
-    b.Services.AddOpenTelemetry().UseAzureMonitor();
 var host = b.Build();
 
 // Demo bootstrap (no migrations by design: YAGNI for a demo schema).

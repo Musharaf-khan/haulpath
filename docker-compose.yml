@@ -22,6 +22,7 @@ services:
     environment:
       ServiceBus__ConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
     ports: ["8080:8080"]
   worker:
     build: { context: ., dockerfile: src/Haulpath.Worker/Dockerfile }
@@ -31,6 +32,7 @@ services:
       ServiceBus__ConnectionString: "Endpoint=sb://servicebus;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
       Sql__ConnectionString: "Server=sql;Database=haulpath;User Id=sa;Password=Haulpath_Dev#1234;TrustServerCertificate=True"
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_METRIC_EXPORT_INTERVAL: "5000"
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
     command: ["--config=/etc/otel.yaml"]
