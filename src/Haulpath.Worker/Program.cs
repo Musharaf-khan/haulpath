@@ -1,7 +1,33 @@
+using Azure.Messaging.ServiceBus;
 using Haulpath.Worker;
+using Haulpath.Worker.Data;
+using Haulpath.Worker.Matching;
+using Microsoft.EntityFrameworkCore;
 
-var builder = Host.CreateApplicationBuilder(args);
-builder.Services.AddHostedService<Worker>();
+var b = Host.CreateApplicationBuilder(args);
+b.Services.AddDbContextFactory<HaulpathDb>(o => o.UseSqlServer(b.Configuration["Sql:ConnectionString"]));
+b.Services.AddSingleton(new ServiceBusClient(b.Configuration["ServiceBus:ConnectionString"]));
+b.Services.AddSingleton<ILoadMatcher, LoadMatcher>();
+b.Services.AddSingleton<ConsumeLogic>();
+b.Services.AddHostedService<LoadConsumer>();
+var host = b.Build();
 
-var host = builder.Build();
+// Demo bootstrap (no migrations by design: YAGNI for a demo schema).
+using (var scope = host.Services.CreateScope())
+{
+    var db = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<HaulpathDb>>().CreateDbContextAsync();
+    for (var i = 0; ; i++)
+    {
+        try { await db.Database.EnsureCreatedAsync(); break; }
+        catch when (i < 30) { await Task.Delay(2000); }   // SQL container may still be starting
+    }
+    if (!await db.Carriers.AnyAsync())
+    {
+        db.Carriers.AddRange(
+            new Carrier { Name = "Acme Reefer", Region = "TX", Equipment = "reefer" },
+            new Carrier { Name = "Lone Star Dry", Region = "TX", Equipment = "dryvan" },
+            new Carrier { Name = "Plains Flatbed", Region = "KS", Equipment = "flatbed" });
+        await db.SaveChangesAsync();
+    }
+}
 host.Run();

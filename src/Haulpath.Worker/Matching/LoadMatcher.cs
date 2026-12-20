@@ -7,7 +7,9 @@ namespace Haulpath.Worker.Matching;
 
 public enum MatchOutcome { Matched, NoCarrier, Duplicate }
 
-public class LoadMatcher(IDbContextFactory<HaulpathDb> factory)
+public interface ILoadMatcher { Task<MatchOutcome> HandleAsync(LoadPosted msg, CancellationToken ct); }
+
+public class LoadMatcher(IDbContextFactory<HaulpathDb> factory) : ILoadMatcher
 {
     public async Task<MatchOutcome> HandleAsync(LoadPosted msg, CancellationToken ct)
     {
