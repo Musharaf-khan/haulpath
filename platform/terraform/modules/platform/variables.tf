@@ -18,3 +18,8 @@ variable "tags" {
   type    = map(string)
   default = {}
 }
+variable "alert_email" {
+  type        = string
+  default     = ""
+  description = "Where alerts are emailed. Empty = alerts fire to the portal only."
+}
