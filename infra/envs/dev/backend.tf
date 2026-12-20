@@ -3,8 +3,7 @@
 # Values come from `terraform init -backend-config=backend.hcl` (see README).
 terraform {
   backend "azurerm" {
-    use_oidc         = true
-    use_azuread_auth = true
+    use_azuread_auth = true # Entra auth to the state blob; OIDC vs az CLI comes from ARM_USE_OIDC
     key              = "haulpath-dev.tfstate"
   }
 }
