@@ -1,3 +1,9 @@
+using OpenTelemetry;
+using Haulpath.Contracts;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using OpenTelemetry.Metrics;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
 using Azure.Messaging.ServiceBus;
 using Haulpath.Worker;
 using Haulpath.Worker.Data;
@@ -10,6 +16,14 @@ b.Services.AddSingleton(new ServiceBusClient(b.Configuration["ServiceBus:Connect
 b.Services.AddSingleton<ILoadMatcher, LoadMatcher>();
 b.Services.AddSingleton<ConsumeLogic>();
 b.Services.AddHostedService<LoadConsumer>();
+b.Services.AddOpenTelemetry()
+    .ConfigureResource(r => r.AddService("haulpath-worker"))
+    .WithTracing(t => t.AddSource(Telemetry.Name))
+    .WithMetrics(m => m.AddMeter(Telemetry.Name));
+if (!string.IsNullOrEmpty(b.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
+    b.Services.AddOpenTelemetry().UseOtlpExporter();
+if (!string.IsNullOrEmpty(b.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+    b.Services.AddOpenTelemetry().UseAzureMonitor();
 var host = b.Build();
 
 // Demo bootstrap (no migrations by design: YAGNI for a demo schema).

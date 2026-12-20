@@ -24,7 +24,7 @@ public class ApiTests
     static (HttpClient c, Fake f) Make(bool down = false)
     {
         var f = new Fake { Down = down };
-        var app = new WebApplicationFactory<Program>().WithWebHostBuilder(b =>
+        var app = new WebApplicationFactory<Haulpath.Api.ApiMarker>().WithWebHostBuilder(b =>
             b.ConfigureTestServices(s => { s.AddSingleton<ILoadPublisher>(f); }));
         return (app.CreateClient(), f);
     }

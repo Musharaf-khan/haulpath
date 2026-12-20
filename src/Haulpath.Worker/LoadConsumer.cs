@@ -13,7 +13,8 @@ public class LoadConsumer(ServiceBusClient client, ConsumeLogic logic, ILogger<L
         });
         p.ProcessMessageAsync += async a =>
         {
-            switch (await logic.ProcessAsync(a.Message.Body.ToString(), a.CancellationToken))
+            switch (await logic.ProcessAsync(a.Message.Body.ToString(), a.CancellationToken,
+                a.Message.ApplicationProperties.TryGetValue("traceparent", out var tp) ? tp as string : null))
             {
                 case ConsumeResult.Complete: await a.CompleteMessageAsync(a.Message, a.CancellationToken); break;
                 case ConsumeResult.DeadLetter: await a.DeadLetterMessageAsync(a.Message, "malformed", cancellationToken: a.CancellationToken); break;
