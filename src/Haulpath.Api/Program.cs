@@ -15,8 +15,8 @@ if (!string.IsNullOrEmpty(cs) || !string.IsNullOrEmpty(fqns))
 {
     // Local: emulator connection string. Azure: managed identity, no keys.
     b.Services.AddSingleton(_ => !string.IsNullOrEmpty(cs)
-        ? new ServiceBusClient(cs)
-        : new ServiceBusClient(fqns, new Azure.Identity.DefaultAzureCredential()));
+        ? new ServiceBusClient(cs, ServiceBusLoadPublisher.ClientOptions())
+        : new ServiceBusClient(fqns, new Azure.Identity.DefaultAzureCredential(), ServiceBusLoadPublisher.ClientOptions()));
     b.Services.AddSingleton(sp => sp.GetRequiredService<ServiceBusClient>().CreateSender("load-posted"));
     b.Services.AddSingleton<ILoadPublisher, ServiceBusLoadPublisher>();
 }

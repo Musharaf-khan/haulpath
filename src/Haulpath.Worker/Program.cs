@@ -11,7 +11,7 @@ using Haulpath.Worker.Matching;
 using Microsoft.EntityFrameworkCore;
 
 var b = Host.CreateApplicationBuilder(args);
-b.Services.AddDbContextFactory<HaulpathDb>(o => o.UseSqlServer(b.Configuration["Sql:ConnectionString"]));
+b.Services.AddDbContextFactory<HaulpathDb>(o => WorkerDb.Configure(o, b.Configuration["Sql:ConnectionString"]));
 var sbCs = b.Configuration["ServiceBus:ConnectionString"];
 b.Services.AddSingleton(_ => !string.IsNullOrEmpty(sbCs)
     ? new ServiceBusClient(sbCs)

@@ -51,3 +51,40 @@ public class TracingTests
         Assert.Single(seen.ToArray(), a => a.OperationName == "consume LoadPosted" && a.TraceId == parent.TraceId && a.ParentId == parent.Id);
     }
 }
+
+public class ReviewFixTests
+{
+    sealed class Ok : ILoadMatcher
+    {
+        public int Calls;
+        public Task<MatchOutcome> HandleAsync(LoadPosted m, CancellationToken ct) { Calls++; return Task.FromResult(MatchOutcome.NoCarrier); }
+    }
+
+    [Theory]
+    [InlineData("""{"LoadId":"6f1c2b9e-1111-4c1a-9a1a-000000000001","Region":null,"Equipment":"reefer","WeightLbs":1}""")]
+    [InlineData("""{"LoadId":"6f1c2b9e-1111-4c1a-9a1a-000000000002","Region":"TX","Equipment":"","WeightLbs":1}""")]
+    [InlineData("""{"LoadId":"6f1c2b9e-1111-4c1a-9a1a-000000000003","Region":"TX","Equipment":"reefer","WeightLbs":0}""")]
+    public async Task Message_with_missing_fields_is_dead_lettered_not_silently_completed(string body)
+    {
+        var m = new Ok();
+        Assert.Equal(ConsumeResult.DeadLetter, await new ConsumeLogic(m).ProcessAsync(body, default));
+        Assert.Equal(0, m.Calls);
+    }
+
+    [Theory]
+    [InlineData(1, 2)]
+    [InlineData(3, 8)]
+    [InlineData(5, 20)]
+    [InlineData(50, 20)]
+    public void Abandon_backoff_grows_and_stays_under_lock_duration(int deliveryCount, int expectedSeconds) =>
+        Assert.Equal(TimeSpan.FromSeconds(expectedSeconds), ConsumeLogic.AbandonDelay(deliveryCount));
+
+    [Fact]
+    public void Worker_db_uses_retrying_execution_strategy_for_paused_serverless_sql()
+    {
+        var b = new Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<Haulpath.Worker.Data.HaulpathDb>();
+        Haulpath.Worker.Data.WorkerDb.Configure(b, "Server=x;Database=y;TrustServerCertificate=True");
+        using var db = new Haulpath.Worker.Data.HaulpathDb(b.Options);
+        Assert.True(db.Database.CreateExecutionStrategy().RetriesOnFailure);
+    }
+}

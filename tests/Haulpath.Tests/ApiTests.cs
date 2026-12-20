@@ -79,3 +79,35 @@ public class ApiWiringTests
         Assert.IsType<ServiceBusLoadPublisher>(scope.ServiceProvider.GetRequiredService<ILoadPublisher>());
     }
 }
+
+public class PublisherFailureTests
+{
+    sealed class ThrowingSender(Exception e) : Azure.Messaging.ServiceBus.ServiceBusSender
+    {
+        public override Task SendMessageAsync(Azure.Messaging.ServiceBus.ServiceBusMessage m, CancellationToken ct = default) => throw e;
+    }
+
+    public static TheoryData<Exception> AuthFailures => new()
+    {
+        new UnauthorizedAccessException("no Data Sender role yet"),
+        new Azure.Identity.AuthenticationFailedException("token"),
+        new Azure.Identity.CredentialUnavailableException("no managed identity"),
+    };
+
+    [Theory]
+    [MemberData(nameof(AuthFailures))]
+    public async Task Auth_failures_surface_as_unavailable_not_500(Exception e)
+    {
+        var p = new ServiceBusLoadPublisher(new ThrowingSender(e));
+        await Assert.ThrowsAsync<PublishUnavailableException>(() =>
+            p.PublishAsync(new LoadPosted(Guid.NewGuid(), "TX", "reefer", 1, DateTimeOffset.UtcNow), default));
+    }
+
+    [Fact]
+    public void Client_options_fail_fast_instead_of_hanging()
+    {
+        var o = ServiceBusLoadPublisher.ClientOptions();
+        Assert.True(o.RetryOptions.TryTimeout <= TimeSpan.FromSeconds(5));
+        Assert.True(o.RetryOptions.MaxRetries <= 2);
+    }
+}
