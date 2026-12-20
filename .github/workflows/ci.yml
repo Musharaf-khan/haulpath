@@ -35,3 +35,18 @@ jobs:
       service-name: haulpath-worker
       dockerfile: src/Haulpath.Worker/Dockerfile
       push: ${{ github.event_name == 'push' }}
+
+  golden-path:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: azure/setup-helm@v4
+      - name: Install actionlint
+        run: bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash) && sudo mv actionlint /usr/local/bin/
+      - run: ./platform/test-new-service.sh

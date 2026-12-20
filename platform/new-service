@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Golden path: scaffold a new service onto the Haulpath platform in one command.
+#   ./platform/new-service <name>
+# Creates the app, Dockerfile, CI workflow (reusing service-ci.yml), Terraform module
+# call (reusing modules/service) and Helm values (reusing charts/service).
+set -euo pipefail
+NAME=${1:-}
+if ! [[ "$NAME" =~ ^[a-z][a-z0-9-]{1,30}[a-z0-9]$ ]]; then
+  echo "usage: $0 <name>   (lowercase letters, digits, dashes; 3-32 chars)" >&2; exit 2
+fi
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+T="$ROOT/platform/templates"
+SVC="$ROOT/services/$NAME"
+TF="$ROOT/infra/envs/dev/$NAME.tf"
+WF="$ROOT/.github/workflows/$NAME.yml"
+VALUES="$ROOT/deploy/kind/$NAME.values.yaml"
+for f in "$SVC" "$TF" "$WF" "$VALUES"; do
+  [ -e "$f" ] && { echo "already exists: ${f#"$ROOT"/}" >&2; exit 1; }
+done
+TFNAME=${NAME//-/_}
+render() { sed -e "s/__TFNAME__/$TFNAME/g" -e "s/__NAME__/$NAME/g" "$1" > "$2"; }
+
+mkdir -p "$SVC/src"
+render "$T/src/Service.csproj" "$SVC/src/$NAME.csproj"
+render "$T/src/Program.cs" "$SVC/src/Program.cs"
+render "$T/Dockerfile" "$SVC/Dockerfile"
+render "$T/service.tf" "$TF"
+render "$T/workflow.yml" "$WF"
+render "$T/values.yaml" "$VALUES"
+
+cat <<MSG
+Scaffolded $NAME:
+  services/$NAME/            app + Dockerfile
+  .github/workflows/$NAME.yml  CI via the shared service-ci workflow
+  infra/envs/dev/$NAME.tf      Container App via modules/service
+  deploy/kind/$NAME.values.yaml  Helm values for charts/service
+Next: commit and open a PR. CI builds the image; the infra PR check shows the terraform plan.
+MSG
