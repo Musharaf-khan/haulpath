@@ -5,6 +5,7 @@
     <Project Path="src/Haulpath.Worker/Haulpath.Worker.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Haulpath.E2E/Haulpath.E2E.csproj" />
     <Project Path="tests/Haulpath.Tests/Haulpath.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/" />

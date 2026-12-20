@@ -8,4 +8,4 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: '11.0.x', dotnet-quality: 'ga' }
       - run: dotnet build -c Release
-      - run: dotnet test -c Release --no-build
+      - run: dotnet test tests/Haulpath.Tests -c Release --no-build
