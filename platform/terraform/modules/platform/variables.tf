@@ -1,0 +1,20 @@
+variable "name" {
+  type        = string
+  description = "Short environment prefix, e.g. haulpath-dev"
+}
+variable "location" {
+  type    = string
+  default = "centralus"
+}
+variable "queues" {
+  type    = list(string)
+  default = ["load-posted"]
+}
+variable "max_delivery_count" {
+  type    = number
+  default = 5
+}
+variable "tags" {
+  type    = map(string)
+  default = {}
+}

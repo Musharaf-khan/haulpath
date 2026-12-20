@@ -12,7 +12,10 @@ using Microsoft.EntityFrameworkCore;
 
 var b = Host.CreateApplicationBuilder(args);
 b.Services.AddDbContextFactory<HaulpathDb>(o => o.UseSqlServer(b.Configuration["Sql:ConnectionString"]));
-b.Services.AddSingleton(new ServiceBusClient(b.Configuration["ServiceBus:ConnectionString"]));
+var sbCs = b.Configuration["ServiceBus:ConnectionString"];
+b.Services.AddSingleton(_ => !string.IsNullOrEmpty(sbCs)
+    ? new ServiceBusClient(sbCs)
+    : new ServiceBusClient(b.Configuration["ServiceBus:FullyQualifiedNamespace"], new Azure.Identity.DefaultAzureCredential()));
 b.Services.AddSingleton<ILoadMatcher, LoadMatcher>();
 b.Services.AddSingleton<ConsumeLogic>();
 b.Services.AddHostedService<LoadConsumer>();

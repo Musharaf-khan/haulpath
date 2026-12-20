@@ -67,3 +67,15 @@ public class ApiTests
         Assert.Equal(HttpStatusCode.OK, (await c.GetAsync("/healthz")).StatusCode);
     }
 }
+
+public class ApiWiringTests
+{
+    [Fact]
+    public void Managed_identity_config_registers_servicebus_publisher()
+    {
+        var app = new WebApplicationFactory<Haulpath.Api.ApiMarker>().WithWebHostBuilder(b =>
+            b.UseSetting("ServiceBus:FullyQualifiedNamespace", "sb-test.servicebus.windows.net"));
+        using var scope = app.Services.CreateScope();
+        Assert.IsType<ServiceBusLoadPublisher>(scope.ServiceProvider.GetRequiredService<ILoadPublisher>());
+    }
+}

@@ -1,0 +1,19 @@
+# Checks skipped on purpose. Each one needs a paid tier or conflicts with a
+# destroy-after-every-demo dev environment. A production env would enable them.
+skip-check:
+  - CKV2_AZURE_32   # KV private endpoint: needs VNet + private endpoint (~$7/mo)
+  - CKV2_AZURE_45   # SQL private endpoint: same
+  - CKV_AZURE_204   # Service Bus private access: Premium tier only (~$670/mo)
+  - CKV_AZURE_199   # Service Bus double encryption: Premium only
+  - CKV_AZURE_201   # Service Bus customer-managed key: Premium only
+  - CKV_AZURE_113   # SQL public access: Container Apps consumption has no private egress without paid VNet
+  - CKV2_AZURE_34   # SQL firewall "allow Azure services": required for the above; auth is Entra-only, no passwords
+  - CKV_AZURE_109   # KV firewall: GitHub-hosted runners have no fixed IP; access is RBAC-only
+  - CKV_AZURE_189   # KV public access: same
+  - CKV_AZURE_42    # KV recoverable/purge protection: would block re-creating the env after destroy
+  - CKV_AZURE_110   # same
+  - CKV2_AZURE_2    # SQL vulnerability assessment: needs storage account + Defender (paid)
+  - CKV_AZURE_23    # SQL auditing: needs storage/Log Analytics ingestion beyond free quota
+  - CKV_AZURE_24    # same
+  - CKV_AZURE_224   # SQL ledger: not needed for demo data
+  - CKV_AZURE_229   # SQL zone redundancy: not available on serverless free offer

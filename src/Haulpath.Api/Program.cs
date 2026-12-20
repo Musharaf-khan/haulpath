@@ -10,9 +10,13 @@ using Haulpath.Contracts;
 
 var b = WebApplication.CreateBuilder(args);
 var cs = b.Configuration["ServiceBus:ConnectionString"];
-if (!string.IsNullOrEmpty(cs))
+var fqns = b.Configuration["ServiceBus:FullyQualifiedNamespace"];
+if (!string.IsNullOrEmpty(cs) || !string.IsNullOrEmpty(fqns))
 {
-    b.Services.AddSingleton(new ServiceBusClient(cs));
+    // Local: emulator connection string. Azure: managed identity, no keys.
+    b.Services.AddSingleton(_ => !string.IsNullOrEmpty(cs)
+        ? new ServiceBusClient(cs)
+        : new ServiceBusClient(fqns, new Azure.Identity.DefaultAzureCredential()));
     b.Services.AddSingleton(sp => sp.GetRequiredService<ServiceBusClient>().CreateSender("load-posted"));
     b.Services.AddSingleton<ILoadPublisher, ServiceBusLoadPublisher>();
 }
