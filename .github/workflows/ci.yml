@@ -1,11 +1,37 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+  packages: write
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
-        with: { dotnet-version: '11.0.x', dotnet-quality: 'ga' }
+        with:
+          dotnet-version: '11.0.x'
       - run: dotnet build -c Release
+      # Matcher tests start SQL Server via Testcontainers (Docker is on the runner).
       - run: dotnet test tests/Haulpath.Tests -c Release --no-build
+
+  api:
+    needs: test
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service-name: haulpath-api
+      dockerfile: src/Haulpath.Api/Dockerfile
+      push: ${{ github.event_name == 'push' }}
+
+  worker:
+    needs: test
+    uses: ./.github/workflows/service-ci.yml
+    with:
+      service-name: haulpath-worker
+      dockerfile: src/Haulpath.Worker/Dockerfile
+      push: ${{ github.event_name == 'push' }}
