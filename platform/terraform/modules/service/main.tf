@@ -28,7 +28,7 @@ resource "azurerm_container_app" "this" {
   name                         = var.name
   container_app_environment_id = var.platform.container_app_environment_id
   resource_group_name          = var.platform.resource_group_name
-  revision_mode                = "Multiple" # keeps old revisions for one-command rollback
+  revision_mode                = "Single" # express environments (Azure for Students) reject Multiple; roll back by redeploying a previous image tag
 
   identity {
     type         = "UserAssigned"
