@@ -26,7 +26,9 @@ jobs:
       - run: terraform init -backend=false -input=false && terraform validate
         working-directory: ${{ env.TF_DIR }}
       - uses: terraform-linters/setup-tflint@v4
-      - run: |
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}   # plugin download hits the API rate limit without it
+        run: |
           tflint --init --config "$PWD/.tflint.hcl"
           for d in platform/terraform/modules/platform platform/terraform/modules/service infra/envs/dev; do
             tflint --chdir="$d" --config "$PWD/.tflint.hcl"
