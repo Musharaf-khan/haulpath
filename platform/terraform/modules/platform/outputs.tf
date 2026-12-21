@@ -12,3 +12,8 @@ output "app_insights_id" { value = azurerm_application_insights.this.id }
 output "sql_server_fqdn" { value = azurerm_mssql_server.this.fully_qualified_domain_name }
 output "sql_admin_identity_id" { value = azurerm_user_assigned_identity.sql_admin.id }
 output "sql_admin_client_id" { value = azurerm_user_assigned_identity.sql_admin.client_id }
+
+output "app_insights_connection_string" {
+  value     = azurerm_application_insights.this.connection_string
+  sensitive = true
+}

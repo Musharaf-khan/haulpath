@@ -31,7 +31,7 @@ locals {
   sb_env = {
     ServiceBus__FullyQualifiedNamespace = module.platform.servicebus_fqdn
   }
-  appi = { APPLICATIONINSIGHTS_CONNECTION_STRING = module.platform.app_insights_secret_id }
+  appi = { APPLICATIONINSIGHTS_CONNECTION_STRING = module.platform.app_insights_connection_string }
 }
 
 module "api" {
@@ -41,7 +41,7 @@ module "api" {
   image            = "${var.image_repo}/haulpath-api:${var.image_tag}"
   ingress_port     = 8080
   env              = local.sb_env
-  key_vault_env    = local.appi
+  secret_env       = local.appi
   servicebus_roles = ["Azure Service Bus Data Sender"]
 }
 
@@ -56,7 +56,7 @@ module "worker" {
   env = merge(local.sb_env, {
     Sql__ConnectionString = "Server=${module.platform.sql_server_fqdn};Database=haulpath;Authentication=Active Directory Managed Identity;User Id=${module.platform.sql_admin_client_id};Encrypt=True"
   })
-  key_vault_env = local.appi
+  secret_env = local.appi
 }
 
 output "api_url" { value = module.api.url }

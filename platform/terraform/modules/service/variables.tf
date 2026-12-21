@@ -19,10 +19,11 @@ variable "env" {
   type    = map(string)
   default = {}
 }
-variable "key_vault_env" {
+variable "secret_env" {
   type        = map(string)
   default     = {}
-  description = "Env var name -> Key Vault secret id. Read at runtime with the app's managed identity; values never pass through Terraform state of this module."
+  sensitive   = true
+  description = "Env vars stored as Container Apps secrets. Plain secrets, not Key Vault references: Azure for Students gives 'express' environments, which reject keyVaultUrl secrets."
 }
 variable "extra_identity_ids" {
   type    = list(string)
