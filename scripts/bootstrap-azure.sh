@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # One-time Azure setup for the live demo. Run it yourself after `az login`.
-# Creates: remote-state storage (with blob lease locking), an Entra app that GitHub
+# Creates: remote-state storage (with blob lease locking), an managed identity that GitHub
 # Actions signs in as via OIDC (no stored secrets), and the GitHub repo variables.
 #   ./scripts/bootstrap-azure.sh <github-owner>/<repo>
 set -euo pipefail
 REPO=${1:?usage: $0 <github-owner>/<repo>}
-LOC=${LOC:-centralus}
+LOC=${LOC:-northcentralus}
 SUB=$(az account show --query id -o tsv)
 TENANT=$(az account show --query tenantId -o tsv)
 STATE_RG=rg-haulpath-tfstate
@@ -21,19 +21,19 @@ az role assignment create --assignee "$ME" --role "Storage Blob Data Contributor
 sleep 20   # RBAC propagation
 az storage container create -n tfstate --account-name "$STATE_SA" --auth-mode login -o none
 
-echo "== GitHub OIDC identity"
-APP_ID=$(az ad app list --display-name "haulpath-github" --query "[0].appId" -o tsv)
-if [ -z "$APP_ID" ]; then
-  APP_ID=$(az ad app create --display-name "haulpath-github" --query appId -o tsv)
-fi
-SP_ID=$(az ad sp show --id "$APP_ID" --query id -o tsv 2>/dev/null || az ad sp create --id "$APP_ID" --query id -o tsv)
+echo "== GitHub OIDC identity (user-assigned managed identity; works even when the"
+echo "   directory blocks app registrations, as school tenants often do)"
+az identity create -n id-haulpath-github -g "$STATE_RG" -l "$LOC" -o none
+APP_ID=$(az identity show -n id-haulpath-github -g "$STATE_RG" --query clientId -o tsv)
+SP_ID=$(az identity show -n id-haulpath-github -g "$STATE_RG" --query principalId -o tsv)
+i=0
 for subject in "repo:$REPO:ref:refs/heads/main" "repo:$REPO:pull_request" "repo:$REPO:environment:dev"; do
-  az ad app federated-credential create --id "$APP_ID" -o none 2>/dev/null --parameters "{
-    \"name\": \"gh-$(echo "$subject" | tr -c 'a-zA-Z0-9' '-' | cut -c1-60)\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"$subject\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]}" || echo "  (federated credential for $subject already exists)"
+  i=$((i+1))
+  az identity federated-credential create -n "github-$i" --identity-name id-haulpath-github -g "$STATE_RG" \
+    --issuer https://token.actions.githubusercontent.com --subject "$subject" \
+    --audiences api://AzureADTokenExchange -o none
 done
+sleep 30   # let the new identity replicate before assigning roles
 az role assignment create --assignee-object-id "$SP_ID" --assignee-principal-type ServicePrincipal \
   --role Contributor --scope "/subscriptions/$SUB" -o none
 # Terraform creates role assignments (managed identities -> Service Bus / Key Vault).

@@ -5,9 +5,11 @@ terraform {
   }
 }
 
+# Auth comes from the environment: CI sets ARM_USE_OIDC=true (GitHub OIDC);
+# on a laptop it falls back to your `az login` session.
 provider "azurerm" {
   features {}
-  use_oidc = true
+  storage_use_azuread = true
 }
 
 variable "image_tag" {
