@@ -36,11 +36,10 @@ resource "azurerm_container_app" "this" {
   }
 
   dynamic "secret" {
-    for_each = var.key_vault_env
+    for_each = nonsensitive(toset(keys(var.secret_env)))
     content {
-      name                = lower(replace(secret.key, "_", "-"))
-      identity            = azurerm_user_assigned_identity.this.id
-      key_vault_secret_id = secret.value
+      name  = lower(replace(secret.value, "_", "-"))
+      value = var.secret_env[secret.value]
     }
   }
 
@@ -64,10 +63,10 @@ resource "azurerm_container_app" "this" {
         }
       }
       dynamic "env" {
-        for_each = var.key_vault_env
+        for_each = nonsensitive(toset(keys(var.secret_env)))
         content {
-          name        = env.key
-          secret_name = lower(replace(env.key, "_", "-"))
+          name        = env.value
+          secret_name = lower(replace(env.value, "_", "-"))
         }
       }
       dynamic "liveness_probe" {
