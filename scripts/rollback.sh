@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Roll back a bad deploy.
 #   local : helm rollback to the previous release revision on kind
-#   azure : shift 100% traffic to the previous Container Apps revision (instant, no rebuild)
+#   azure : reactivate the previous Container Apps revision (Single-revision mode on student/express environments;
+#           on a standard environment, switch the module back to Multiple and use traffic weights)
 set -euo pipefail
 TARGET=${1:-local}
 APP=${APP:-haulpath-api}
@@ -21,9 +22,9 @@ case "$TARGET" in
     [ "$count" -ge 2 ] || { echo "need at least 2 active revisions"; exit 1; }
     prev=$(printf '%s\n' "$revs" | tail -n 2 | head -n 1)
     cur=$(printf '%s\n' "$revs" | tail -n 1)
-    echo "routing 100% traffic to $prev (current: $cur)"
-    echo "note: the next terraform apply routes traffic back to the latest revision; fix forward or revert the commit"
-    az containerapp ingress traffic set -n "$APP" -g "$RG" --revision-weight "$prev=100" -o none
+    echo "activating $prev (current: $cur); Single mode keeps only the active revision, so this deactivates $cur"
+echo "note: the next terraform apply deploys the image tag in Terraform again; fix forward or revert the commit"
+az containerapp revision activate -n "$APP" -g "$RG" --revision "$prev" -o none
     ;;
   *) echo "usage: $0 [local|azure]"; exit 2 ;;
 esac

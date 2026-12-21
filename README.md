@@ -65,7 +65,7 @@ a check-then-insert, so two workers racing on the same message also produce one 
 ### Roll back a bad deploy
 ```bash
 make rollback                 # kind: helm rollback to the previous release
-TARGET=azure make rollback    # Azure: shift 100% traffic to the previous Container Apps revision
+TARGET=azure make rollback    # Azure: reactivate the previous Container Apps revision
 ```
 Tested by shipping a broken image: readiness probes kept the old pods serving, and the rollback
 restored the release (`docs/img/chaos.txt`).
@@ -119,10 +119,12 @@ A demo day costs cents and fits in the free account credit. `teardown-azure.sh` 
 - **What happens when a consumer crashes.** Its message lock expires (30 s), and Service Bus
   redelivers to a healthy consumer. After 5 failed deliveries the message goes to the DLQ instead
   of blocking the queue. Malformed messages are dead-lettered immediately, since retrying won't fix them.
-- **Rolling back.** Container Apps runs in multiple-revision mode, so rollback is a traffic shift
-  to the previous revision: seconds, no rebuild. It stops the bleeding; the next `terraform apply`
-  routes traffic back to the latest revision, so follow it by reverting the bad commit. On Kubernetes it's `helm rollback`, and readiness
-  probes stop a bad image from taking traffic in the first place.
+- **Rolling back.** Azure for Students only offers "express" Container Apps environments, which allow one
+  active revision, so Terraform uses single-revision mode and rollback reactivates the previous revision
+  (no rebuild). The next `terraform apply` deploys the image tag in Terraform again, so follow a rollback by
+  reverting the bad commit. A standard environment would use multiple-revision mode and traffic weights for an
+  instant shift. On Kubernetes it's `helm rollback`, and readiness probes stop a bad image from taking traffic
+  in the first place.
 - **Fork PRs can't deploy.** The deploy workflow runs only for pushes to this repo's `main`
   (it checks the triggering event and head repository), and the `dev` environment needs a
   reviewer. The deploy identity can grant only four data roles (an ABAC condition), so even a
