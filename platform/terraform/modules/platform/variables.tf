@@ -24,3 +24,9 @@ variable "alert_email" {
   default     = ""
   description = "Where alerts are emailed. Empty = alerts fire to the portal only."
 }
+
+variable "sql_location" {
+  type        = string
+  default     = "denmarkeast"
+  description = "Azure for Students blocks new SQL servers in most allowed regions; denmarkeast accepts them. Apps stay in var.location (~100ms extra per DB call)."
+}

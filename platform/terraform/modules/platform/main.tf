@@ -103,7 +103,7 @@ resource "azurerm_user_assigned_identity" "sql_admin" {
 
 resource "azurerm_mssql_server" "this" {
   name                          = "sql-${local.global}"
-  location                      = var.location
+  location                      = var.sql_location
   resource_group_name           = azurerm_resource_group.this.name
   version                       = "12.0"
   minimum_tls_version           = "1.2"
