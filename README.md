@@ -157,6 +157,8 @@ docs/                                  runbook, evidence
 
 ## Status
 
-Verified locally: everything above except the Azure run. The Terraform passes `validate`, `tflint`
-and `checkov`, and the workflows pass `actionlint`, but neither has been applied against Azure or
-run on GitHub yet. That is the one remaining step (see *Deploy to Azure*).
+Verified in Azure on 2026-12-21. GitHub Actions deploy run `50873175825` applied the Terraform and
+completed its smoke test. A separate live check confirmed `GET /healthz` returned `200`,
+`POST /loads` returned `202`, and the worker ran with one healthy replica and inserted the resulting
+match into Azure SQL. The environment is intentionally time-boxed and is torn down after validation,
+so the public endpoint is not expected to stay online between demos.
