@@ -108,7 +108,7 @@ Key Vault access, Container App) and Helm values for `charts/service`. CI runs
 
 A demo day costs cents and fits in the free account credit. `teardown-azure.sh` removes everything, so the standing cost is $0. Leaving it up is what costs money.
 
-## Design decisions (interview talking points)
+## Design decisions 
 
 - **Container Apps, not AKS, for the cloud target.** No cluster to run or pay for, scale-to-zero,
   revisions give instant rollback. AKS makes sense with many teams sharing a cluster or needing
