@@ -26,8 +26,14 @@ echo "   directory blocks app registrations, as school tenants often do)"
 az identity create -n id-haulpath-github -g "$STATE_RG" -l "$LOC" -o none
 APP_ID=$(az identity show -n id-haulpath-github -g "$STATE_RG" --query clientId -o tsv)
 SP_ID=$(az identity show -n id-haulpath-github -g "$STATE_RG" --query principalId -o tsv)
+# GitHub may send either subject format: plain names, or names with immutable numeric IDs
+# (repo:owner@<ownerId>/repo@<repoId>:...). Register both.
+OWNER_ID=$(gh api "repos/$REPO" --jq .owner.id)
+REPO_ID=$(gh api "repos/$REPO" --jq .id)
+IDREPO="${REPO%%/*}@$OWNER_ID/${REPO##*/}@$REPO_ID"
 i=0
-for subject in "repo:$REPO:ref:refs/heads/main" "repo:$REPO:pull_request" "repo:$REPO:environment:dev"; do
+for subject in "repo:$REPO:ref:refs/heads/main" "repo:$REPO:pull_request" "repo:$REPO:environment:dev" \
+               "repo:$IDREPO:ref:refs/heads/main" "repo:$IDREPO:pull_request" "repo:$IDREPO:environment:dev"; do
   i=$((i+1))
   az identity federated-credential create -n "github-$i" --identity-name id-haulpath-github -g "$STATE_RG" \
     --issuer https://token.actions.githubusercontent.com --subject "$subject" \
