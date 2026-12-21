@@ -3,8 +3,9 @@ variable "name" {
   description = "Short environment prefix, e.g. haulpath-dev"
 }
 variable "location" {
-  type    = string
-  default = "centralus"
+  type        = string
+  default     = "northcentralus"
+  description = "Azure for Students allows only westus, westus2, northcentralus, germanywestcentral, denmarkeast"
 }
 variable "queues" {
   type    = list(string)
