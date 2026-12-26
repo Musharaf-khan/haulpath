@@ -57,7 +57,8 @@ public class ReviewFixTests
     sealed class Ok : ILoadMatcher
     {
         public int Calls;
-        public Task<MatchOutcome> HandleAsync(LoadPosted m, CancellationToken ct) { Calls++; return Task.FromResult(MatchOutcome.NoCarrier); }
+        public LoadPosted? Seen;
+        public Task<MatchOutcome> HandleAsync(LoadPosted m, CancellationToken ct) { Calls++; Seen = m; return Task.FromResult(MatchOutcome.NoCarrier); }
     }
 
     [Theory]
@@ -69,6 +70,27 @@ public class ReviewFixTests
         var m = new Ok();
         Assert.Equal(ConsumeResult.DeadLetter, await new ConsumeLogic(m).ProcessAsync(body, default));
         Assert.Equal(0, m.Calls);
+    }
+
+    [Theory]
+    [InlineData("""{"LoadId":"6f1c2b9e-1111-4c1a-9a1a-000000000004","Region":"TX","Equipment":"spaceship","WeightLbs":1}""")]
+    [InlineData("""{"LoadId":"6f1c2b9e-1111-4c1a-9a1a-000000000005","Region":"Texas","Equipment":"reefer","WeightLbs":1}""")]
+    [InlineData("""{"LoadId":"6f1c2b9e-1111-4c1a-9a1a-000000000006","Region":"TX","Equipment":"reefer","WeightLbs":100001}""")]
+    public async Task Message_the_api_would_reject_is_dead_lettered(string body)
+    {
+        var m = new Ok();
+        Assert.Equal(ConsumeResult.DeadLetter, await new ConsumeLogic(m).ProcessAsync(body, default));
+        Assert.Equal(0, m.Calls);
+    }
+
+    [Fact]
+    public async Task Lowercase_region_and_equipment_are_normalized_before_matching()
+    {
+        var m = new Ok();
+        var body = """{"LoadId":"6f1c2b9e-1111-4c1a-9a1a-000000000007","Region":" tx ","Equipment":" Reefer ","WeightLbs":42000}""";
+        Assert.Equal(ConsumeResult.Complete, await new ConsumeLogic(m).ProcessAsync(body, default));
+        Assert.Equal("TX", m.Seen!.Region);
+        Assert.Equal("reefer", m.Seen.Equipment);
     }
 
     [Theory]

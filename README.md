@@ -28,7 +28,7 @@ flowchart LR
 | **Azure** | Container Apps, Service Bus, Azure SQL, Key Vault, App Insights, all with **managed identity** (Service Bus keys disabled, SQL Entra-only auth) | `infra/envs/dev` |
 | **CI/CD** | Test → build → push to GHCR → `plan` comment on PRs → `apply` on merge via **OIDC** (no stored cloud secrets) → smoke test | `.github/workflows/` |
 | **Event-driven** | At-least-once delivery, idempotent consumer, retries, DLQ after 5 attempts, replay tool | `make chaos` (below) |
-| **C# / .NET** | ASP.NET Core 11 API, worker service, EF Core | 30 unit tests + 3 end-to-end tests |
+| **C# / .NET** | ASP.NET Core 11 API, worker service, EF Core | 46 unit tests + 3 end-to-end tests |
 | **Kubernetes** | Helm chart with readiness/liveness probes and HPA | Scaled 1 → 5 pods under load on kind |
 | **Observability** | OpenTelemetry traces across API → bus → worker, metrics, dashboard, 2 alerts, runbook | `docs/runbook-dlq.md` |
 | **Reusable tooling** | `platform/new-service` scaffolds app + Dockerfile + CI + Terraform + Helm values | `platform/test-new-service.sh` passes locally; wired into CI |
@@ -137,6 +137,12 @@ A demo day costs cents and fits in the free account credit. `teardown-azure.sh` 
   on first start with zero manual steps. In production you'd run once
   `CREATE USER [id-haulpath-worker] FROM EXTERNAL PROVIDER` with only `db_datareader`/`db_datawriter`,
   and run migrations from the pipeline instead.
+- **One validation rule set, shared by API and worker.** `LoadRules` in the contracts project
+  defines a valid load (two-letter region code, known equipment, weight 1..100,000 lbs as a sanity
+  bound) and its canonical form (region upper-case, equipment lower-case). The API rejects invalid
+  posts with 400; the worker dead-letters the same shapes instead of silently completing them as
+  "no carrier", and normalizes before matching so `tx` / `Reefer` still finds a `TX` / `reefer`
+  carrier.
 - **Checkov skips are written down.** `.checkov.yaml` lists every skipped check and why. Each one
   needs a paid tier (private endpoints, Premium Service Bus) or conflicts with a destroyable dev env.
 

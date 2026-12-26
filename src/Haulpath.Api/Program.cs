@@ -35,7 +35,8 @@ app.MapPost("/loads", async (PostLoadRequest req, ILoadPublisher pub, Cancellati
 {
     var errors = req.Validate();
     if (errors.Count > 0) return Results.ValidationProblem(errors);
-    var msg = new LoadPosted(Guid.NewGuid(), req.Region!.Trim().ToUpperInvariant(), req.Equipment!, req.WeightLbs, DateTimeOffset.UtcNow);
+    var (region, equipment) = req.Normalized();
+    var msg = new LoadPosted(Guid.NewGuid(), region, equipment, req.WeightLbs, DateTimeOffset.UtcNow);
     try { await pub.PublishAsync(msg, ct); }
     catch (PublishUnavailableException)
     {

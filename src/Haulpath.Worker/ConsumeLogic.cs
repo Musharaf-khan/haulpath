@@ -19,8 +19,12 @@ public class ConsumeLogic(ILoadMatcher matcher)
         LoadPosted? msg;
         try { msg = JsonSerializer.Deserialize<LoadPosted>(body); }
         catch (JsonException) { Telemetry.DeadLettered.Add(1); return ConsumeResult.DeadLetter; }
-        if (msg is null || msg.LoadId == Guid.Empty || string.IsNullOrWhiteSpace(msg.Region)
-            || string.IsNullOrWhiteSpace(msg.Equipment) || msg.WeightLbs <= 0) { Telemetry.DeadLettered.Add(1); return ConsumeResult.DeadLetter; }
+        // Same rules as the API (LoadRules): an unknown equipment, a non-code
+        // region or an out-of-range weight is malformed, not "no carrier", so it
+        // dead-letters instead of being silently completed. Valid messages are
+        // normalized before matching so case/whitespace cannot miss a carrier.
+        if (msg is null || !msg.TryNormalize(out var normalized)) { Telemetry.DeadLettered.Add(1); return ConsumeResult.DeadLetter; }
+        msg = normalized;
         try
         {
             var outcome = await matcher.HandleAsync(msg, ct);   // Matched/NoCarrier/Duplicate are all terminal

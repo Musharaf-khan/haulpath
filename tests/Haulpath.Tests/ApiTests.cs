@@ -44,12 +44,26 @@ public class ApiTests
     [InlineData("TX", "reefer", 0)]
     [InlineData("TX", "reefer", -5)]
     [InlineData("TX", "spaceship", 100)]
+    [InlineData("Texas", "reefer", 100)]
+    [InlineData("T1", "reefer", 100)]
+    [InlineData("TX", "reefer", 100001)]
     public async Task Invalid_returns_400_and_publishes_nothing(string region, string eq, int w)
     {
         var (c, f) = Make();
         var r = await c.PostAsJsonAsync("/loads", new { region, equipment = eq, weightLbs = w });
         Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
         Assert.Empty(f.Sent);
+    }
+
+    [Fact]
+    public async Task Messy_case_and_whitespace_are_normalized_before_publishing()
+    {
+        var (c, f) = Make();
+        var r = await c.PostAsJsonAsync("/loads", new { region = " tx ", equipment = " Reefer ", weightLbs = 40000 });
+        Assert.Equal(HttpStatusCode.Accepted, r.StatusCode);
+        Assert.Single(f.Sent);
+        Assert.Equal("TX", f.Sent[0].Region);
+        Assert.Equal("reefer", f.Sent[0].Equipment);
     }
 
     [Fact]
